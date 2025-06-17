@@ -1,0 +1,74 @@
+config:
+  target: "https://reqres.in"
+  http:
+    timeout: 10
+  phases:
+    - name: "Smoke"
+      duration: 30
+      arrivalRate: 1
+  defaults:
+    headers:
+      Content-Type: "application/json"
+  processor: "./processors/hooks.js"
+  plugins:
+    expect: {}
+  ensure:
+    thresholds:
+      - http.response_time.p95: 3000
+
+scenarios:
+  - name: "Smoke — Critical Path"
+    flow:
+      - post:
+          url: "/api/login"
+          name: "SMOKE POST /api/login"
+          json:
+            email: "eve.holt@reqres.in"
+            password: "cityslicka"
+          capture:
+            - json: "$.token"
+              as: "token"
+          expect:
+            - statusCode: 200
+            - hasProperty: "token"
+
+      - get:
+          url: "/api/users?page=1"
+          name: "SMOKE GET /api/users"
+          headers:
+            Authorization: "Bearer {{ token }}"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data"
+
+      - post:
+          url: "/api/users"
+          name: "SMOKE POST /api/users"
+          json:
+            name: "Smoke Test User"
+            job: "QA"
+          expect:
+            - statusCode: 201
+            - hasProperty: "id"
+
+      - post:
+          url: "/api/register"
+          name: "SMOKE POST /api/register"
+          json:
+            email: "eve.holt@reqres.in"
+            password: "pistol"
+          expect:
+            - statusCode: 200
+            - hasProperty: "token"
+
+      - get:
+          url: "/api/unknown"
+          name: "SMOKE GET /api/unknown"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "/api/users/9999"
+          name: "SMOKE GET /api/users/9999 (404)"
+          expect:
+            - statusCode: 404
