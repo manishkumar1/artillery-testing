@@ -1,0 +1,15 @@
+email,password,first_name,last_name
+eve.holt@reqres.in,cityslicka,Eve,Holt
+charles.morris@reqres.in,copayroll,Charles,Morris
+janet.weaver@reqres.in,password123,Janet,Weaver
+emma.wong@reqres.in,password123,Emma,Wong
+loadtest_001@example.com,testpass1,George,Bluth
+loadtest_002@example.com,testpass2,Janet,Weaver
+loadtest_003@example.com,testpass3,Emma,Wong
+loadtest_004@example.com,testpass4,Eve,Holt
+loadtest_005@example.com,testpass5,Charles,Morris
+loadtest_006@example.com,testpass6,Tracey,Ramos
+loadtest_007@example.com,testpass7,Michael,Lawson
+loadtest_008@example.com,testpass8,Lindsay,Ferguson
+loadtest_009@example.com,testpass9,Tobias,Funke
+loadtest_010@example.com,testpass10,Byron,Fields
