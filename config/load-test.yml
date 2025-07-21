@@ -1,0 +1,304 @@
+config:
+  target: "https://reqres.in"
+  http:
+    timeout: 10
+    pool: 50
+  environments:
+    development:
+      target: "https://reqres.in"
+      phases:
+        - name: "Warm-up"
+          duration: 30
+          arrivalRate: 2
+        - name: "Ramp-up"
+          duration: 60
+          arrivalRate: 2
+          rampTo: 10
+        - name: "Sustained"
+          duration: 120
+          arrivalRate: 10
+    staging:
+      target: "https://reqres.in"
+      phases:
+        - name: "Warm-up"
+          duration: 30
+          arrivalRate: 5
+        - name: "Ramp-up"
+          duration: 90
+          arrivalRate: 5
+          rampTo: 30
+        - name: "Sustained"
+          duration: 180
+          arrivalRate: 30
+        - name: "Cool-down"
+          duration: 30
+          arrivalRate: 5
+    production:
+      target: "https://reqres.in"
+      phases:
+        - name: "Warm-up"
+          duration: 30
+          arrivalRate: 5
+        - name: "Ramp-up"
+          duration: 120
+          arrivalRate: 5
+          rampTo: 50
+        - name: "Sustained"
+          duration: 300
+          arrivalRate: 50
+        - name: "Cool-down"
+          duration: 60
+          arrivalRate: 10
+
+  # Default phases (used when no --environment flag is passed)
+  phases:
+    - name: "Warm-up"
+      duration: 30
+      arrivalRate: 2
+      tags:
+        phase: warm-up
+    - name: "Ramp-up"
+      duration: 60
+      arrivalRate: 2
+      rampTo: 20
+      tags:
+        phase: ramp-up
+    - name: "Sustained Load"
+      duration: 180
+      arrivalRate: 20
+      tags:
+        phase: sustained
+    - name: "Cool-down"
+      duration: 30
+      arrivalRate: 5
+      tags:
+        phase: cool-down
+
+  payload:
+    - path: "data/users.csv"
+      fields:
+        - "email"
+        - "password"
+        - "first_name"
+        - "last_name"
+      order: random
+      skipHeader: true
+
+  variables:
+    baseApiPath: "/api"
+    defaultPage: 1
+    defaultPerPage: 6
+
+  defaults:
+    headers:
+      Content-Type: "application/json"
+      Accept: "application/json"
+      X-Test-Run: "artillery-reqres-suite"
+
+  processor: "./processors/hooks.js"
+
+  plugins:
+    expect: {}
+    metrics-by-endpoint:
+      useOnlyRequestNames: true
+    publish-metrics:
+      - type: statsd
+        host: localhost
+        port: 8125
+        prefix: "artillery.reqres"
+
+  ensure:
+    thresholds:
+      - http.response_time.p95: 2000
+      - http.response_time.p99: 3000
+      - http.request_rate: 15
+    conditions:
+      - expression: "(counters['http.codes.2xx'] / counters['http.requests']) > 0.95"
+        strict: true
+
+scenarios:
+  # ── Scenario 1: Full Auth Flow (weight: 40%) ────────────────────────────
+  - name: "Full Authentication and User Management Flow"
+    weight: 40
+    flow:
+      # Step 1 — Login and capture token
+      - post:
+          url: "{{ baseApiPath }}/login"
+          name: "POST /api/login"
+          json:
+            email: "eve.holt@reqres.in"
+            password: "cityslicka"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+          expect:
+            - statusCode: 200
+            - hasProperty: "token"
+            - contentType: json
+
+      # Step 2 — List users (authenticated)
+      - get:
+          url: "{{ baseApiPath }}/users?page={{ defaultPage }}"
+          name: "GET /api/users (page 1)"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          capture:
+            - json: "$.data[0].id"
+              as: "firstUserId"
+            - json: "$.total_pages"
+              as: "totalPages"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data"
+            - hasProperty: "total"
+
+      # Step 3 — Get single user
+      - get:
+          url: "{{ baseApiPath }}/users/{{ firstUserId }}"
+          name: "GET /api/users/:id"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data"
+
+      # Step 4 — Create user
+      - post:
+          url: "{{ baseApiPath }}/users"
+          name: "POST /api/users (create)"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            name: "{{ first_name }} {{ last_name }}"
+            job: "Load Tester"
+          capture:
+            - json: "$.id"
+              as: "newUserId"
+          expect:
+            - statusCode: 201
+            - hasProperty: "id"
+            - hasProperty: "createdAt"
+
+      # Step 5 — Update user (PUT)
+      - put:
+          url: "{{ baseApiPath }}/users/{{ newUserId }}"
+          name: "PUT /api/users/:id"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            name: "{{ first_name }} Updated"
+            job: "Senior Load Tester"
+          expect:
+            - statusCode: 200
+            - hasProperty: "updatedAt"
+
+      # Step 6 — Partial update (PATCH)
+      - patch:
+          url: "{{ baseApiPath }}/users/{{ newUserId }}"
+          name: "PATCH /api/users/:id"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            job: "Principal Engineer"
+          expect:
+            - statusCode: 200
+
+      # Step 7 — Delete user
+      - delete:
+          url: "{{ baseApiPath }}/users/{{ newUserId }}"
+          name: "DELETE /api/users/:id"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 204
+
+  # ── Scenario 2: Browse Resources (weight: 30%) ──────────────────────────
+  - name: "Browse and Paginate Resources"
+    weight: 30
+    flow:
+      - get:
+          url: "{{ baseApiPath }}/users?page=1&per_page={{ defaultPerPage }}"
+          name: "GET /api/users (list page 1)"
+          capture:
+            - json: "$.total_pages"
+              as: "pages"
+          expect:
+            - statusCode: 200
+            - hasProperty: "total_pages"
+
+      - get:
+          url: "{{ baseApiPath }}/users?page=2"
+          name: "GET /api/users (list page 2)"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "{{ baseApiPath }}/unknown"
+          name: "GET /api/unknown (resources list)"
+          capture:
+            - json: "$.data[0].id"
+              as: "resourceId"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "{{ baseApiPath }}/unknown/{{ resourceId }}"
+          name: "GET /api/unknown/:id (single resource)"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data"
+
+      # Deliberate not-found to test error handling
+      - get:
+          url: "{{ baseApiPath }}/users/9999"
+          name: "GET /api/users/:id (not found)"
+          expect:
+            - statusCode: 404
+
+  # ── Scenario 3: Registration Flow (weight: 20%) ─────────────────────────
+  - name: "User Registration Flow"
+    weight: 20
+    flow:
+      # Successful registration
+      - post:
+          url: "{{ baseApiPath }}/register"
+          name: "POST /api/register (success)"
+          json:
+            email: "eve.holt@reqres.in"
+            password: "pistol"
+          capture:
+            - json: "$.token"
+              as: "regToken"
+          expect:
+            - statusCode: 200
+            - hasProperty: "id"
+            - hasProperty: "token"
+
+      # Registration without password — should fail
+      - post:
+          url: "{{ baseApiPath }}/register"
+          name: "POST /api/register (missing password)"
+          json:
+            email: "sydney@fife"
+          expect:
+            - statusCode: 400
+            - hasProperty: "error"
+
+      # Login with token from registration
+      - get:
+          url: "{{ baseApiPath }}/users/1"
+          name: "GET /api/users/1 (post-register)"
+          headers:
+            Authorization: "Bearer {{ regToken }}"
+          expect:
+            - statusCode: 200
+
+  # ── Scenario 4: Delayed Responses (weight: 10%) ─────────────────────────
+  - name: "Delayed Response Handling"
+    weight: 10
+    flow:
+      - get:
+          url: "{{ baseApiPath }}/users?delay=2"
+          name: "GET /api/users (2s delay)"
+          expect:
+            - statusCode: 200
