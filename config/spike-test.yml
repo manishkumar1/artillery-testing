@@ -1,0 +1,88 @@
+config:
+  target: "https://reqres.in"
+  http:
+    timeout: 15
+    pool: 100
+  phases:
+    - name: "Baseline"
+      duration: 60
+      arrivalRate: 5
+      tags:
+        phase: baseline
+    - name: "Spike"
+      duration: 30
+      arrivalRate: 5
+      rampTo: 100
+      tags:
+        phase: spike
+    - name: "Spike Peak"
+      duration: 60
+      arrivalRate: 100
+      tags:
+        phase: spike-peak
+    - name: "Recovery"
+      duration: 60
+      arrivalRate: 100
+      rampTo: 5
+      tags:
+        phase: recovery
+    - name: "Post-spike Baseline"
+      duration: 60
+      arrivalRate: 5
+      tags:
+        phase: post-spike
+
+  defaults:
+    headers:
+      Content-Type: "application/json"
+      Accept: "application/json"
+
+  processor: "./processors/hooks.js"
+  plugins:
+    expect: {}
+    metrics-by-endpoint:
+      useOnlyRequestNames: true
+
+  ensure:
+    thresholds:
+      - http.response_time.p95: 5000
+      - http.response_time.p99: 8000
+
+scenarios:
+  - name: "Spike — Auth and Read"
+    weight: 60
+    flow:
+      - post:
+          url: "/api/login"
+          name: "POST /api/login (spike)"
+          json:
+            email: "eve.holt@reqres.in"
+            password: "cityslicka"
+          capture:
+            - json: "$.token"
+              as: "token"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "/api/users?page=1"
+          name: "GET /api/users (spike)"
+          headers:
+            Authorization: "Bearer {{ token }}"
+          expect:
+            - statusCode: 200
+
+  - name: "Spike — Resource Browse"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/users/2"
+          name: "GET /api/users/2 (spike)"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "/api/unknown/2"
+          name: "GET /api/unknown/2 (spike)"
+          expect:
+            - statusCode: 200
