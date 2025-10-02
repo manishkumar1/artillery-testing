@@ -1,0 +1,125 @@
+name: Artillery Load Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Run full load test every weekday at 06:00 UTC
+    - cron: "0 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Test environment"
+        required: true
+        default: "development"
+        type: choice
+        options: [development, staging, production]
+      test_type:
+        description: "Test type"
+        required: true
+        default: "smoke"
+        type: choice
+        options: [smoke, load, spike]
+
+jobs:
+  smoke-test:
+    name: Smoke Test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run smoke test
+        run: |
+          mkdir -p reports
+          npm run smoke
+
+      - name: Parse metrics
+        run: node scripts/parse-metrics.js
+
+      - name: Upload smoke report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-report-${{ github.run_number }}
+          path: reports/
+          retention-days: 7
+
+  load-test:
+    name: Load Test (${{ inputs.environment || 'development' }})
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run load test
+        run: |
+          mkdir -p reports
+          ENV="${{ inputs.environment || 'development' }}"
+          TYPE="${{ inputs.test_type || 'load' }}"
+          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          npx artillery run \
+            config/${TYPE}-test.yml \
+            --environment "$ENV" \
+            --output "reports/${TYPE}-${ENV}-${TIMESTAMP}.json"
+
+      - name: Generate HTML report
+        run: node scripts/generate-report.js
+
+      - name: Parse and print metrics
+        run: node scripts/parse-metrics.js
+
+      - name: Upload load report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-report-${{ github.run_number }}-${{ inputs.environment }}
+          path: reports/
+          retention-days: 30
+
+      - name: Comment PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const reports = fs.readdirSync('reports').filter(f => f.endsWith('.json'));
+            if (!reports.length) return;
+            const report = JSON.parse(fs.readFileSync(`reports/${reports[0]}`, 'utf8'));
+            const agg = report.aggregate;
+            const rt = agg.summaries?.['http.response_time'] || {};
+            const body = `## Artillery Load Test Results
+            | Metric | Value |
+            |--------|-------|
+            | p50    | ${rt.p50 || 'N/A'} ms |
+            | p95    | ${rt.p95 || 'N/A'} ms |
+            | p99    | ${rt.p99 || 'N/A'} ms |
+            | RPS    | ${(agg.rates?.['http.request_rate'] || 0).toFixed(2)} |
+            | 2xx    | ${agg.counters?.['http.codes.2xx'] || 0} |
+            | Errors | ${agg.counters?.['http.codes.5xx'] || 0} |`;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body
+            });
