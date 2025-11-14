@@ -1,0 +1,155 @@
+{
+  "aggregate": {
+    "counters": {
+      "http.requests": 4821,
+      "http.responses": 4821,
+      "http.codes.200": 2108,
+      "http.codes.201": 963,
+      "http.codes.204": 481,
+      "http.codes.400": 241,
+      "http.codes.404": 241,
+      "http.codes.2xx": 3552,
+      "http.codes.4xx": 482,
+      "vusers.created": 962,
+      "vusers.completed": 955,
+      "vusers.failed": 7,
+      "custom.auth.token_captured": 673,
+      "custom.auth.token_missing": 3,
+      "custom.http.success": 3552,
+      "custom.http.unexpected_4xx": 0,
+      "custom.http.5xx": 0,
+      "custom.http.slow_response": 42,
+      "custom.scenario_completed": 955,
+      "custom.validation.user_list_ok": 481,
+      "custom.validation.parse_error": 0
+    },
+    "rates": {
+      "http.request_rate": 16.07,
+      "http.response_rate": 16.07,
+      "vusers.created_by_name.Full Authentication and User Management Flow": 385,
+      "vusers.created_by_name.Browse and Paginate Resources": 289,
+      "vusers.created_by_name.User Registration Flow": 192,
+      "vusers.created_by_name.Delayed Response Handling": 96
+    },
+    "summaries": {
+      "http.response_time": {
+        "min": 112,
+        "max": 3841,
+        "mean": 487.3,
+        "median": 412,
+        "p50": 412,
+        "p75": 621,
+        "p90": 891,
+        "p95": 1243,
+        "p99": 2187,
+        "stddev": 389.1
+      },
+      "http.response_time.POST /api/login": {
+        "min": 134,
+        "max": 1823,
+        "mean": 391.2,
+        "p50": 351,
+        "p95": 879,
+        "p99": 1432
+      },
+      "http.response_time.GET /api/users (page 1)": {
+        "min": 112,
+        "max": 2341,
+        "mean": 443.7,
+        "p50": 389,
+        "p95": 1091,
+        "p99": 1987
+      },
+      "http.response_time.GET /api/users/:id": {
+        "min": 118,
+        "max": 1654,
+        "mean": 312.4,
+        "p50": 278,
+        "p95": 743,
+        "p99": 1289
+      },
+      "http.response_time.POST /api/users (create)": {
+        "min": 143,
+        "max": 2891,
+        "mean": 521.8,
+        "p50": 453,
+        "p95": 1312,
+        "p99": 2341
+      },
+      "http.response_time.PUT /api/users/:id": {
+        "min": 129,
+        "max": 2104,
+        "mean": 398.6,
+        "p50": 341,
+        "p95": 987,
+        "p99": 1789
+      },
+      "http.response_time.PATCH /api/users/:id": {
+        "min": 121,
+        "max": 1932,
+        "mean": 371.2,
+        "p50": 318,
+        "p95": 921,
+        "p99": 1643
+      },
+      "http.response_time.DELETE /api/users/:id": {
+        "min": 115,
+        "max": 1743,
+        "mean": 289.1,
+        "p50": 243,
+        "p95": 712,
+        "p99": 1234
+      },
+      "http.response_time.GET /api/users (2s delay)": {
+        "min": 2103,
+        "max": 3841,
+        "mean": 2412.7,
+        "p50": 2287,
+        "p95": 3102,
+        "p99": 3654
+      },
+      "vusers.session_length": {
+        "min": 423,
+        "max": 12341,
+        "mean": 4312.6,
+        "p50": 3987,
+        "p95": 9123,
+        "p99": 11234
+      }
+    },
+    "durations": {
+      "vusers.session_length": {
+        "min": 423,
+        "max": 12341,
+        "mean": 4312.6
+      }
+    },
+    "histograms": {
+      "custom.scenario_duration_ms": {
+        "min": 423,
+        "max": 12341,
+        "mean": 4312.6,
+        "p95": 9123
+      }
+    },
+    "phases": [
+      { "name": "Warm-up",       "duration": 30,  "arrivalRate": 2,              "actualRPS": 2.0  },
+      { "name": "Ramp-up",       "duration": 60,  "arrivalRate": 2, "rampTo": 20, "actualRPS": 11.2 },
+      { "name": "Sustained Load","duration": 180, "arrivalRate": 20,             "actualRPS": 20.1 },
+      { "name": "Cool-down",     "duration": 30,  "arrivalRate": 5,              "actualRPS": 4.9  }
+    ],
+    "testDuration": 300,
+    "firstCounterAt": "2025-06-15T14:30:01.000Z",
+    "lastCounterAt":  "2025-06-15T14:35:01.000Z"
+  },
+  "intermediate": [],
+  "config": {
+    "target": "https://reqres.in",
+    "phases": [
+      { "name": "Warm-up",        "duration": 30,  "arrivalRate": 2             },
+      { "name": "Ramp-up",        "duration": 60,  "arrivalRate": 2, "rampTo": 20 },
+      { "name": "Sustained Load", "duration": 180, "arrivalRate": 20            },
+      { "name": "Cool-down",      "duration": 30,  "arrivalRate": 5             }
+    ]
+  }
+}
