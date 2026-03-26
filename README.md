@@ -1,4 +1,4 @@
-# Artillery Load Test Suite — reqres.in
+# Artillery Load Test Suite 
 
 A production-grade Artillery test suite covering authentication, CRUD operations,
 pagination, registration flows, spike testing, and CI integration for the
